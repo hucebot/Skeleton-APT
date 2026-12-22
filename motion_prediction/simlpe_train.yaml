@@ -11,7 +11,7 @@ simlpe_target_length: 50   # covers max eval horizon (50 frames = 1000 ms)
 num_joints: 17
 data_root: ./data/MB3D_f243s81
 
-oracle_backbone_ckpt: checkpoints/backbone/mb_poseh36m_latest_epoch.bin
+oracle_backbone_ckpt: checkpoints/backbones/mb_poseh36m_latest_epoch.bin
 
 encoder_args:
   dim_in: 3

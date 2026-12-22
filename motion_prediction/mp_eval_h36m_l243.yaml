@@ -25,13 +25,13 @@ methods:
   - oracle_simple   # Past-only 2D -> oracle lift -> siMLPe
 
 # Checkpoints (set null to skip a method that needs it)
-oracle_backbone_ckpt: checkpoints/backbone/mb_poseh36m_latest_epoch.bin
-foresight_ckpt: checkpoints/foresight/best_foresight_ckpt_DSTFormer_mb_poseh36m_latest_epoch-ds_40_ntu60_2d_chkpt_2026_06_21_12_24_57-2026_06_26_16_11_33.pth
+oracle_backbone_ckpt: checkpoints/backbones/mb_poseh36m_latest_epoch.bin
+foresight_ckpt: checkpoints/motion_prediction/dstformer_apt_h36m_motion_prediction.pth
 simlpe_gt_ckpt: checkpoints/motion_prediction/gt/simlpe17_gt_e50.pth
 simlpe_oracle_ckpt: checkpoints/motion_prediction/oracle/simlpe17_oracle_e50.pth
 
-oracle_lift_ckpt: checkpoints/backbone/mb_poseh36m_latest_epoch.bin
-foresight_lift_ckpt: checkpoints/backbone/mb_poseh36m_latest_epoch.bin
+oracle_lift_ckpt: checkpoints/backbones/mb_poseh36m_latest_epoch.bin
+foresight_lift_ckpt: checkpoints/backbones/mb_poseh36m_latest_epoch.bin
 
 # siMLPe architecture (17 joints -> dim 51; matches sIMPLE defaults otherwise)
 simlpe_args:
