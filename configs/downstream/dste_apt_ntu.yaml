@@ -1,0 +1,78 @@
+# To train downstream using a foresight model and with data augmentation (random observe ratios for each train sample) and test at different observe ratios the unique model
+# Use "repeat" padding for original data, then they are processed in the foresight module
+
+name: ntu60_3d_xsub_linear_dste_foresight
+
+backbone: DSTE+Foresight
+modality: joint
+full_ft: ""
+use_shortcut_dataset: false
+
+# Training hyperparams (inspired by FoundSkel defaults; adapted to this repo's MultiStepLR)
+epochs: 160
+batch_size: 512
+learning_rate_head: 0.006
+learning_rate_backbone: 0.0003
+learning_rate_foresight: 0.0003
+optimizer: SGD
+weight_decay: 0.0
+scheduler: multistep
+scheduler_milestones: [120,140]
+scheduler_gamma: 0.1
+test_every: 1
+
+# Head args
+head_args:
+  use_embed: ["temporal", "spatial"]
+  handle_time: "max"
+
+# Model (DSTE `model/DSTE.py::DownstreamWithForesight` signature)
+encoder_args:
+  t_input_size: 150
+  s_input_size: 192
+  hidden_size: 1024
+  num_head: 1
+  num_layer: 2
+  alpha: 0.5
+  gap: 4
+  kernel_size: 1
+  num_class: 60
+
+bb_learnable_future_masks: false
+
+# Foresight head args (matches `model/DSTE.py::DSTEForesight`)
+foresight_args:
+  
+  fs_dim: 2048
+  fs_depth: 0
+  fs_mlp_ratio: 2
+  seq_len: 64
+  # fs_in_t: 38 # observe_ratio * input_size = 0.6 * 64 = 38
+  # fs_out_t: 26 # need to specify the number of steps to fill the output tensor with (here 64 - int(0.6 * 64) = 26)
+  fs_interm_layers_config: {}
+  fs_masking_mode: replace
+
+# Dataset (FoundSkel-like preprocessing path in `datasets/ntu2d_down.py`)
+train_feeder_args:
+  data_path: ./data/NTU-RGB-D-60-AGCN/xsub/train_data_joint.npy
+  label_path: ./data/NTU-RGB-D-60-AGCN/xsub/train_label.pkl
+  num_frame_path: ./data/NTU-RGB-D-60-AGCN/xsub/train_num_frame.npy
+  l_ratio: [1.0]
+  input_size: 64
+  observe_ratio:
+    min: 0.1
+    max: 1.0
+  partial_padding: "repeat"
+  partial_load: 1.0
+
+
+test_feeder_args:
+  data_path: ./data/NTU-RGB-D-60-AGCN/xsub/val_data_joint.npy
+  label_path: ./data/NTU-RGB-D-60-AGCN/xsub/val_label.pkl
+  num_frame_path: ./data/NTU-RGB-D-60-AGCN/xsub/val_num_frame.npy
+  l_ratio: [1.0]
+  input_size: 64
+  observe_ratio: 
+    test_at: [0.2, 0.4, 0.6, 0.8, 1.0]
+  partial_padding: "repeat"
+  partial_load: 1.0

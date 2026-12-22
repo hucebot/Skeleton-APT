@@ -1,0 +1,59 @@
+# siMLPe 17-joint training (matches mp_eval eval protocol: t_past = input_size - max(horizons))
+
+name: simlpe17_h36m_l243
+
+input_size: 243
+horizons: [4, 8, 16, 20, 40, 50]
+simlpe_t_in: 50
+simlpe_train_target_length: 10   # upstream siMLPe train target length; rollout step during eval
+simlpe_target_length: 50   # covers max eval horizon (50 frames = 1000 ms)
+
+num_joints: 17
+data_root: ./data/MB3D_f243s81
+
+oracle_backbone_ckpt: checkpoints/backbone/mb_poseh36m_latest_epoch.bin
+
+encoder_args:
+  dim_in: 3
+  dim_feat: 512
+  dim_rep: 512
+  depth: 5
+  num_heads: 8
+  mlp_ratio: 2
+  num_joints: 17
+  maxlen: 243
+  qkv_bias: true
+  qk_scale: null
+  drop_rate: 0.0
+  attn_drop_rate: 0.0
+  drop_path_rate: 0.0
+  att_fuse: true
+
+# Feeder args for oracle extraction (2D -> DSTFormer lift)
+extract_feeder_args:
+  padding: confidence
+  l_ratio: [1.0]
+  input_size: 243
+  flip: false
+  multiview: none
+  mb_preprocess: true
+  mb_random_move: false
+  observe_ratio: 1.0
+  partial_padding: repeat
+  partial_load: 1.0
+  training: false
+
+simlpe_args:
+  num_layers: 48
+  deriv_input: true
+  deriv_output: true
+  use_relative_loss: true
+
+train:
+  batch_size: 256
+  num_workers: 4
+  lr: 0.0003
+  weight_decay: 0.0001
+  epochs: 2
+
+output_dir: ./data/simlpe17

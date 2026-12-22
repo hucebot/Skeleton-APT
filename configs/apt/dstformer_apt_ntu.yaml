@@ -1,0 +1,160 @@
+name: ntu60_2d_xsub_foresight_dstformer
+
+backbone: DSTFormer
+modality: joint
+
+# If true, only train the foresight head (`skel_fs`) and keep the backbone frozen.
+# Strongly recommended when `use_shortcut_dataset: true` (cached representations).
+freeze_backbone: false
+use_shortcut_dataset: false
+
+# Training
+epochs: 50
+batch_size: 64
+loss_function: SmoothL1Loss
+smoothl1_beta: 1.0
+
+# Optional aggregation-level loss (matches how EAR aggregates time).
+aggregation_loss:
+  enabled: false
+  weight: 0.0
+  # avg|max|match_head (uses head_args.handle_time)
+  handle_time: match_head
+
+# Optional 3D reconstruction loss via frozen pretrained DSTFormer head (DSTFormer only).
+explicit_reconstruction_loss:
+  enabled: false
+  weight: 0.0
+  dim_out: 3
+  loss_function: L1Loss
+
+# Loss weights for the main and intermediate representations
+loss_weights: [1.0, 1.0, 0.0]
+
+# Optimizer
+lr_backbone: 0.0003
+lr_foresight: 0.0003
+weight_decay: 0.05
+
+# Scheduler (torch MultiStepLR, stepped per-epoch)
+scheduler_type: exponential
+scheduler_args:
+  gamma: 0.9
+
+# How often to run downstream evaluation (in epochs)
+downstream_eval_freq: 5
+
+# Head args
+head_args:
+  use_embed: null
+  handle_views: "avg"
+  handle_time: "max"
+
+# Backbone args (matches `model/DSTFormer.py::DSTformer`)
+encoder_args:
+  dim_in: 3
+  dim_feat: 512
+  dim_rep: 512
+  depth: 5
+  num_heads: 8
+  mlp_ratio: 2
+  num_joints: 17
+  maxlen: 48
+  qkv_bias: true
+  qk_scale: null
+  drop_rate: 0.0
+  attn_drop_rate: 0.0
+  drop_path_rate: 0.0
+  att_fuse: true
+
+bb_learnable_future_masks: false
+
+# Foresight head args (matches `model/DSTFormer.py::DSTformerForesight`)
+foresight_args:
+  fs_dim: 768
+  fs_depth: 0
+  fs_mlp_ratio: 2
+  seq_len: 48
+  # fs_in_t: 28 # observe_ratio * input_size = 0.6 * 48 = 28.8 -> 28
+  # fs_out_t: 20 # need to specify the number of steps to fill the output tensor with (here 48 - 28 = 20)
+  fs_interm_layers_config:
+    # Use a subset of intermediate layers; omit or set null to use all `depth` layers.
+    select_ids: []
+  fs_use_repr_adapter: false
+  fs_repr_adapter_mlp_ratio: 2.0
+  # Foresight MaskTransformer: true = factorized temporal+spatial attention; false = full joint attention over T*J tokens (`model/attention_masked.py`).
+  fs_seperable_attention: true
+
+  # Masking paradigm for m issing tokens.
+  # - replace: masked tokens are replaced by a learned mask token (default)
+  # - edit: masked tokens keep their (repeat-padded) embedding and we add an indicator embedding
+  fs_masking_mode: replace
+
+  # Random block masking (applied on student *input* during foresight training; works with fs_depth=0).
+  # - add: OR blocks onto the dataset future (suffix) mask
+  # - only: ignore dataset future mask; use random blocks only (control: 100% observe + block masking)
+  fs_block_mask_prob: 0.0
+  fs_block_mask_num_blocks: [1, 3]
+  fs_block_mask_size: [2, 6]
+  fs_block_mask_mode: add
+
+train_observe_ratio: # synced into foresight_train_datasets (override with -Otrain_observe_ratio/min=...)
+  min: 0.1
+  max: 1.0
+test_observe_ratio: # synced into foresight_val_datasets
+  min: 0.1
+  max: 1.0
+
+# Foresight training datasets (same schema as finetuning, but with observe_ratio < 1.0)
+foresight_train_datasets:
+  - name: ntu60_2d
+    train_feeder_args:
+      split: train
+      protocol: xsub
+      padding: confidence
+      pkl_path: ./data/NTU2D/ntu60_hrnet.pkl
+      l_ratio: [1.0]
+      input_size: 48
+      mb_preprocess: true
+      mb_random_move: false
+      mb_scale_range: [2.0, 2.0]
+      observe_ratio:
+        min: 0.1
+        max: 1.0
+      partial_padding: "repeat"
+      partial_load: 1.0
+
+foresight_val_datasets:
+  - name: ntu60_2d
+    test_feeder_args:
+      split: val
+      protocol: xsub
+      padding: confidence
+      pkl_path: ./data/NTU2D/ntu60_hrnet.pkl
+      l_ratio: [1.0]
+      input_size: 48
+      mb_preprocess: true
+      mb_random_move: false
+      mb_scale_range: [2.0, 2.0]
+      observe_ratio:
+        min: 0.1
+        max: 1.0
+      partial_padding: "repeat"
+      partial_load: 1.0
+      
+# Downstream dataset used for periodic evaluation during foresight training
+downstream:
+  name: ntu60_2d
+  test_feeder_args:
+    split: val
+    protocol: xsub
+    padding: confidence
+    pkl_path: ./data/NTU2D/ntu60_hrnet.pkl
+    l_ratio: [1.0]
+    input_size: 48
+    mb_preprocess: true
+    mb_random_move: false
+    mb_scale_range: [2.0, 2.0]
+    observe_ratio: 0.4
+    partial_padding: "repeat"
+    partial_load: 1.0

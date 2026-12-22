@@ -1,0 +1,84 @@
+# MotionBERT-like linear protocol on NTU60 2D (xview) using DSTFormer backbone.
+
+name: ntu60_2d_xview_linear_mb
+
+# Backbone selection (see `downstream_ear.py`)
+backbone: DSTFormer
+# Data modality selection used by some backbones; DSTFormer ignores it (but CLI always passes it)
+modality: joint
+
+# Linear protocol: only train the final `fc` layer
+full_ft: ""
+use_shortcut_dataset: false
+
+# Training hyperparams (MotionBERT-inspired)
+epochs: 200
+batch_size: 128
+learning_rate_head: 0.004
+learning_rate_backbone: 0.0003
+optimizer: AdamW
+weight_decay: 0.01
+scheduler: multistep
+scheduler_milestones: [80, 120]
+scheduler_gamma: 0.1
+test_every: 5
+
+# Head args
+head_args:
+  use_embed: null
+  handle_views: "avg"
+  handle_time: "max"
+  use_intermediate_repr: false
+  interm_layers_config:
+    select_ids: []
+
+# Model (MotionBERT MB_ft_NTU60_xview-inspired)
+encoder_args:
+  dim_in: 3
+  dim_feat: 512
+  dim_rep: 512
+  depth: 5
+  num_heads: 8
+  mlp_ratio: 2
+  num_joints: 17
+  maxlen: 48
+  att_fuse: true
+  drop_rate: 0.0
+  attn_drop_rate: 0.0
+  drop_path_rate: 0.0
+  num_class: 60
+
+bb_learnable_future_masks: false
+
+# Dataset (MotionBERT-like preprocessing path in `datasets/ntu2d_down.py`)
+train_feeder_args:
+  split: train
+  protocol: xview
+  padding: confidence
+  pkl_path: ./data/NTU2D/ntu60_hrnet.pkl
+  l_ratio: [1.0]
+  input_size: 48
+  mb_preprocess: true
+  mb_random_move: false
+  mb_scale_range: [2.0, 2.0]
+  observe_ratio:
+    min: 0.1
+    max: 1.0
+  partial_padding: "repeat"
+  partial_load: 1.0
+
+
+test_feeder_args:
+  split: val
+  protocol: xview
+  padding: confidence
+  pkl_path: ./data/NTU2D/ntu60_hrnet.pkl
+  l_ratio: [1.0]
+  input_size: 48
+  mb_preprocess: true
+  mb_random_move: false
+  mb_scale_range: [2.0, 2.0]
+  observe_ratio:
+    test_at: [0.2, 0.4, 0.6, 0.8, 1.0]
+  partial_padding: "repeat"
+  partial_load: 1.0
